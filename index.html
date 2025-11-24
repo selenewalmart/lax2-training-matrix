@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LAX2 Cross-Training Matrix</title>
+    <link rel="stylesheet" href="styles.css">
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- SheetJS for Excel file reading -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>LAX2 Cross-Training Matrix</h1>
+            <p class="subtitle">Manage associate certifications and training records</p>
+        </header>
+
+        <!-- Tab Navigation -->
+        <nav class="tabs" role="tablist">
+            <button class="tab-btn active" data-tab="csd" role="tab" aria-selected="true" aria-controls="csd-panel">ICC Training Matrix</button>
+            <button class="tab-btn" data-tab="ns" role="tab" aria-selected="false" aria-controls="ns-panel">NS Training Matrix</button>
+            <button class="tab-btn" data-tab="axonify" role="tab" aria-selected="false" aria-controls="axonify-panel">Axonify Data</button>
+            <button class="tab-btn" data-tab="icc-drax" role="tab" aria-selected="false" aria-controls="icc-drax-panel">ICC DRAX</button>
+            <button class="tab-btn" data-tab="ns-drax" role="tab" aria-selected="false" aria-controls="ns-drax-panel">NS DRAX</button>
+            <button class="tab-btn" data-tab="analytics" role="tab" aria-selected="false" aria-controls="analytics-panel">📊 Analytics</button>
+        </nav>
+
+        <!-- CSD Training Matrix Tab -->
+        <div id="csd-panel" class="tab-content active" role="tabpanel" aria-labelledby="csd-tab">
+
+        <!-- Status Legend -->
+        <div class="status-legend">
+            <span class="status-legend-title">Clock Status:</span>
+            <div class="status-legend-item">
+                <span class="status-dot status-in"></span>
+                <span>On the Clock (IN / IN - LATE)</span>
+            </div>
+            <div class="status-legend-item">
+                <span class="status-dot status-lunch"></span>
+                <span>Out - Lunch</span>
+            </div>
+            <div class="status-legend-item">
+                <span class="status-dot status-absent"></span>
+                <span>Absent</span>
+            </div>
+            <div class="status-legend-item">
+                <span class="status-dot status-out"></span>
+                <span>OUT</span>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <section class="filter-section">
+            <div class="filter-group">
+                <label for="buildingFilter">Filter by Building:</label>
+                <select id="buildingFilter" aria-label="Filter associates by building">
+                    <option value="all">All Buildings</option>
+                    <option value="ICC">ICC</option>
+                    <option value="NS">NS</option>
+                </select>
+
+                <label for="shiftFilterCSD">Filter by Shift:</label>
+                <select id="shiftFilterCSD" aria-label="Filter associates by shift">
+                    <option value="all">All Shifts</option>
+                </select>
+
+                <label for="departmentFilter">Filter by Main Department:</label>
+                <select id="departmentFilter" aria-label="Filter associates by main department">
+                    <option value="all">All Departments</option>
+                    <option value="IB">IB</option>
+                    <option value="OB">OB</option>
+                    <option value="SUPPORT">SUPPORT</option>
+                </select>
+
+                <label for="trainerFilter">Filter by Trainer Status:</label>
+                <select id="trainerFilter" aria-label="Filter associates by trainer status">
+                    <option value="all">All Associates</option>
+                    <option value="yes">Trainers Only</option>
+                    <option value="no">Non-Trainers</option>
+                </select>
+
+                <label for="activeFilter">Status:</label>
+                <select id="activeFilter" aria-label="Filter by active status">
+                    <option value="active">Active Only</option>
+                    <option value="inactive">Inactive Only</option>
+                    <option value="all">Show All</option>
+                </select>
+                
+                <label for="clockStatusFilter">Clock Status:</label>
+                <select id="clockStatusFilter" aria-label="Filter by clock status">
+                    <option value="all">All</option>
+                    <option value="in">On the Clock</option>
+                    <option value="lunch">Out - Lunch</option>
+                    <option value="absent">Absent</option>
+                    <option value="out">OUT / No Data</option>
+                </select>
+
+                <button id="clearFilters" class="btn-secondary">Clear Filters</button>
+            </div>
+            
+            <!-- Certification Filter -->
+            <div class="filter-group" style="margin-top: 15px; padding-top: 15px; border-top: 2px solid var(--border-color);">
+                <label for="iccCertificationFilterBtn">Filter by Certifications: <span style="font-size: 12px; color: #666;">(Must have ALL selected)</span></label>
+                <div class="custom-multiselect">
+                    <button type="button" id="iccCertificationFilterBtn" class="multiselect-button" aria-label="Filter by certifications">
+                        <span id="iccCertificationFilterLabel">All Certifications</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </button>
+                    <div id="iccCertificationFilterDropdown" class="multiselect-dropdown" style="display: none;">
+                        <div class="multiselect-options">
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="icc-cert-filter" data-cert="unloader" value="unloader">
+                                <span>Unloader</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="icc-cert-filter" data-cert="caseReceive" value="caseReceive">
+                                <span>Case Receive</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="icc-cert-filter" data-cert="lineLoader" value="lineLoader">
+                                <span>Line Loader</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="icc-cert-filter" data-cert="flexConveyor" value="flexConveyor">
+                                <span>Flex Conveyor</span>
+                            </label>
+                        </div>
+                        <div class="multiselect-actions">
+                            <button type="button" id="iccSelectAllCerts" class="multiselect-action-btn">Select All</button>
+                            <button type="button" id="iccClearCertFilters" class="multiselect-action-btn">Clear All</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="action-buttons" style="margin-top: 15px;">
+                <button id="iccLockBtn" class="btn-lock locked" title="Click to unlock editing">🔒 Locked</button>
+                <button id="iccSyncAxonifyBtn" class="btn-primary" style="background-color: #ffa500;" disabled>⚡ Sync Certifications from Axonify</button>
+                <button id="addAssociateBtn" class="btn-primary" disabled>+ Add Associate</button>
+                <button id="exportBtn" class="btn-secondary">Export to CSV</button>
+            </div>
+        </section>
+
+        <!-- Add/Edit Form Modal -->
+        <div id="formModal" class="modal" role="dialog" aria-labelledby="modalTitle" aria-hidden="true">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="modalTitle">Add Associate</h2>
+                    <button class="close-btn" aria-label="Close modal">&times;</button>
+                </div>
+                <form id="associateForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="associateName">Associate Name <span class="required">*</span></label>
+                            <input type="text" id="associateName" required aria-required="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="userId">User ID <span class="required">*</span></label>
+                            <input type="text" id="userId" required aria-required="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="shift">Shift <span class="required">*</span></label>
+                            <input type="text" id="shift" required aria-required="true" placeholder="e.g., 1st, 2nd, 3rd">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="building">Building <span class="required">*</span></label>
+                            <select id="building" required aria-required="true">
+                                <option value="">Select Building</option>
+                                <option value="ICC">ICC</option>
+                                <option value="NS">NS</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="mainDepartment">Main Department <span class="required">*</span></label>
+                            <select id="mainDepartment" required aria-required="true">
+                                <option value="">Select Department</option>
+                                <option value="IB">IB</option>
+                                <option value="OB">OB</option>
+                                <option value="SUPPORT">SUPPORT</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="department">Department <span class="required">*</span></label>
+                            <input type="text" id="department" required aria-required="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="recertDate">Re-cert Date</label>
+                            <input type="date" id="recertDate">
+                        </div>
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <label>
+                            <input type="checkbox" id="isCsdTrainer">
+                            <span>CSD Trainer</span>
+                        </label>
+                    </div>
+
+                    <fieldset>
+                        <legend>Certifications</legend>
+                        <div class="certification-grid">
+                            <label>
+                                <input type="checkbox" class="cert-checkbox" data-cert="unloader">
+                                <span>Unloader</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="cert-checkbox" data-cert="caseReceive">
+                                <span>Case Receive</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="cert-checkbox" data-cert="lineLoader">
+                                <span>Line Loader</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="cert-checkbox" data-cert="flexConveyor">
+                                <span>Flex Conveyor</span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary">Save Associate</button>
+                        <button type="button" class="btn-secondary" id="cancelBtn">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Associates Table -->
+        <section class="table-section">
+            <!-- Certification Count Summary -->
+            <div id="iccCertSummary" class="cert-summary"></div>
+            
+            <div class="table-container">
+                <table id="associatesTable" role="table">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 50px;">#</th>
+                            <th scope="col" class="sortable" data-sort="name">Associate Name <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="shift">Shift <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="userId">User ID <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="building">Building <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="mainDepartment">Main Dept <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="department">Department <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="isTrainer">Trainer <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="recertDate">Re-cert Date <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="unloader">Unloader <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="caseReceive">Case Receive <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="lineLoader">Line Loader <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable" data-sort="flexConveyor">Flex Conveyor <span class="sort-arrow"></span></th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Dynamic content will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+            <p id="noDataMessage" class="no-data" style="display: none;">No associates found. Click "Add Associate" to get started.</p>
+        </section>
+        </div>
+        <!-- End CSD Training Matrix Tab -->
+
+        <!-- NS Training Matrix Tab -->
+        <div id="ns-panel" class="tab-content" role="tabpanel" aria-labelledby="ns-tab">
+
+        <!-- Status Legend -->
+        <div class="status-legend">
+            <span class="status-legend-title">Clock Status:</span>
+            <div class="status-legend-item">
+                <span class="status-dot status-in"></span>
+                <span>On the Clock (IN / IN - LATE)</span>
+            </div>
+            <div class="status-legend-item">
+                <span class="status-dot status-lunch"></span>
+                <span>Out - Lunch</span>
+            </div>
+            <div class="status-legend-item">
+                <span class="status-dot status-absent"></span>
+                <span>Absent</span>
+            </div>
+            <div class="status-legend-item">
+                <span class="status-dot status-out"></span>
+                <span>OUT</span>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <section class="filter-section">
+            <div class="filter-group">
+                <label for="nsBuildingFilter">Filter by Building:</label>
+                <select id="nsBuildingFilter" aria-label="Filter associates by building">
+                    <option value="all">All Buildings</option>
+                    <option value="ICC">ICC</option>
+                    <option value="NS">NS</option>
+                </select>
+
+                <label for="nsShiftFilterCSD">Filter by Shift:</label>
+                <select id="nsShiftFilterCSD" aria-label="Filter associates by shift">
+                    <option value="all">All Shifts</option>
+                </select>
+
+                <label for="nsDepartmentFilter">Filter by Main Department:</label>
+                <select id="nsDepartmentFilter" aria-label="Filter associates by main department">
+                    <option value="all">All Departments</option>
+                    <option value="IB">IB</option>
+                    <option value="OB">OB</option>
+                    <option value="SUPPORT">SUPPORT</option>
+                </select>
+
+                <label for="nsTrainerFilter">Filter by Trainer Status:</label>
+                <select id="nsTrainerFilter" aria-label="Filter associates by trainer status">
+                    <option value="all">All Associates</option>
+                    <option value="yes">Trainers Only</option>
+                    <option value="no">Non-Trainers</option>
+                </select>
+
+                <label for="nsActiveFilter">Status:</label>
+                <select id="nsActiveFilter" aria-label="Filter by active status">
+                    <option value="active">Active Only</option>
+                    <option value="inactive">Inactive Only</option>
+                    <option value="all">Show All</option>
+                </select>
+                
+                <label for="nsClockStatusFilter">Clock Status:</label>
+                <select id="nsClockStatusFilter" aria-label="Filter by clock status">
+                    <option value="all">All</option>
+                    <option value="in">On the Clock</option>
+                    <option value="lunch">Out - Lunch</option>
+                    <option value="absent">Absent</option>
+                    <option value="out">OUT / No Data</option>
+                </select>
+
+                <button id="nsClearFilters" class="btn-secondary">Clear Filters</button>
+            </div>
+            
+                <label for="nsCertificationFilterBtn">Filter by Certifications: <span style="font-size: 12px; color: #666;">(Must have ALL selected)</span></label>
+                <div class="custom-multiselect">
+                    <button type="button" id="nsCertificationFilterBtn" class="multiselect-button" aria-label="Filter by certifications">
+                        <span id="nsCertificationFilterLabel">All Certifications</span>
+                        <span class="dropdown-arrow">▼</span>
+                    </button>
+                    <div id="nsCertificationFilterDropdown" class="multiselect-dropdown" style="display: none;">
+                        <div class="multiselect-options">
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="orderfilling" value="orderfilling">
+                                <span>Orderfilling</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="rsr" value="rsr">
+                                <span>RSR</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="unloader" value="unloader">
+                                <span>Unloader</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="decanter" value="decanter">
+                                <span>Decanter</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="ibPacker" value="ibPacker">
+                                <span>IB Packer</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="hauler" value="hauler">
+                                <span>Hauler</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="loader" value="loader">
+                                <span>Loader</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="outboundPacker" value="outboundPacker">
+                                <span>Outbound Packer</span>
+                            </label>
+                            <label class="multiselect-option">
+                                <input type="checkbox" class="ns-cert-filter" data-cert="yardDriver" value="yardDriver">
+                                <span>Yard Driver</span>
+                            </label>
+                        </div>
+                        <div class="multiselect-actions">
+                            <button type="button" id="nsSelectAllCerts" class="multiselect-action-btn">Select All</button>
+                            <button type="button" id="nsClearCertFilters" class="multiselect-action-btn">Clear All</button>
+                        </div>
+                    </div>
+                </div>
+            
+            <div class="action-buttons" style="margin-top: 15px;">
+                <button id="nsLockBtn" class="btn-lock locked" title="Click to unlock editing">🔒 Locked</button>
+                <button id="nsSyncAxonifyBtn" class="btn-primary" style="background-color: #ffa500;" disabled>⚡ Sync Certifications from Axonify</button>
+                <button id="nsAddAssociateBtn" class="btn-primary" disabled>+ Add Associate</button>
+                <button id="nsExportBtn" class="btn-secondary">Export to CSV</button>
+            </div>
+        </section>
+
+
+
+        <!-- Add/Edit Form Modal -->
+        <div id="nsFormModal" class="modal" role="dialog" aria-labelledby="nsModalTitle" aria-hidden="true">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="nsModalTitle">Add Associate</h2>
+                    <button class="ns-close-btn close-btn" aria-label="Close modal">&times;</button>
+                </div>
+                <form id="nsAssociateForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="nsAssociateName">Associate Name <span class="required">*</span></label>
+                            <input type="text" id="nsAssociateName" required aria-required="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nsUserId">User ID <span class="required">*</span></label>
+                            <input type="text" id="nsUserId" required aria-required="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nsShift">Shift <span class="required">*</span></label>
+                            <input type="text" id="nsShift" required aria-required="true" placeholder="e.g., 1st, 2nd, 3rd">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nsBuilding">Building <span class="required">*</span></label>
+                            <select id="nsBuilding" required aria-required="true">
+                                <option value="">Select Building</option>
+                                <option value="ICC">ICC</option>
+                                <option value="NS">NS</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nsMainDepartment">Main Department <span class="required">*</span></label>
+                            <select id="nsMainDepartment" required aria-required="true">
+                                <option value="">Select Department</option>
+                                <option value="IB">IB</option>
+                                <option value="OB">OB</option>
+                                <option value="SUPPORT">SUPPORT</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nsDepartment">Department <span class="required">*</span></label>
+                            <input type="text" id="nsDepartment" required aria-required="true">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="nsRecertDate">Re-cert Date</label>
+                            <input type="date" id="nsRecertDate">
+                        </div>
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <label>
+                            <input type="checkbox" id="nsIsCsdTrainer">
+                            <span>CSD Trainer</span>
+                        </label>
+                    </div>
+
+                    <fieldset>
+                        <legend>Certifications</legend>
+                        <div class="certification-grid">
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="orderfilling">
+                                <span>Orderfilling</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="rsr">
+                                <span>RSR</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="unloader">
+                                <span>Unloader</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="decanter">
+                                <span>Decanter</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="ibPacker">
+                                <span>IB Packer</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="hauler">
+                                <span>Hauler</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="loader">
+                                <span>Loader</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="outboundPacker">
+                                <span>Outbound Packer</span>
+                            </label>
+                            <label>
+                                <input type="checkbox" class="ns-cert-checkbox" data-cert="yardDriver">
+                                <span>Yard Driver</span>
+                            </label>
+                        </div>
+                    </fieldset>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-primary">Save Associate</button>
+                        <button type="button" class="btn-secondary" id="nsCancelBtn">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Associates Table -->
+        <section class="table-section">
+            <!-- Certification Count Summary -->
+            <div id="nsCertSummary" class="cert-summary"></div>
+            
+            <div class="table-container">
+                <table id="nsAssociatesTable" role="table">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width: 50px;">#</th>
+                            <th scope="col" class="sortable-ns" data-sort="name">Associate Name <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="shift">Shift <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="userId">User ID <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="building">Building <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="mainDepartment">Main Dept <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="department">Department <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="isTrainer">Trainer <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="recertDate">Re-cert Date <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="orderfilling">Orderfilling <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="rsr">RSR <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="unloader">Unloader <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="decanter">Decanter <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="ibPacker">IB Packer <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="hauler">Hauler <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="loader">Loader <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="outboundPacker">Outbound Packer <span class="sort-arrow"></span></th>
+                            <th scope="col" class="sortable-ns" data-sort="yardDriver">Yard Driver <span class="sort-arrow"></span></th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="nsTableBody">
+                        <!-- Dynamic content will be inserted here -->
+                    </tbody>
+                </table>
+            </div>
+            <p id="nsNoDataMessage" class="no-data" style="display: none;">No associates found. Click "Add Associate" to get started.</p>
+        </section>
+        </div>
+        <!-- End NS Training Matrix Tab -->
+
+        <!-- Axonify Data Tab -->
+        <div id="axonify-panel" class="tab-content" role="tabpanel" aria-labelledby="axonify-tab">
+            
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <div class="upload-container">
+                    <h2>Import Axonify Data</h2>
+                    <p>Upload a CSV file exported from Axonify with the following headers:</p>
+                    <p class="upload-hint">Program Name, Team Name, User Assignment Status, User Full Name, User Progress Status, Username, Program Completion Date</p>
+                    
+                    <div class="upload-controls">
+                        <button id="axonifyLockBtn" class="btn-lock locked" title="Click to unlock editing">🔒 Locked</button>
+                        <input type="file" id="axonifyFileInput" accept=".csv" aria-label="Upload Axonify CSV file" disabled>
+                        <button id="uploadAxonifyBtn" class="btn-primary" disabled>Upload & Parse CSV</button>
+                        <button id="clearAxonifyBtn" class="btn-danger" disabled>Clear Data</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Axonify Filter Section -->
+            <section class="filter-section" id="axonifyFilters" style="display: none;">
+                <div class="filter-group">
+                    <label for="programFilter">Filter by Program:</label>
+                    <select id="programFilter" aria-label="Filter by program name">
+                        <option value="all">All Programs</option>
+                    </select>
+
+                    <label for="teamFilter">Filter by Team:</label>
+                    <select id="teamFilter" aria-label="Filter by team name">
+                        <option value="all">All Teams</option>
+                    </select>
+
+                    <label for="assignmentStatusFilter">Assignment Status:</label>
+                    <select id="assignmentStatusFilter" aria-label="Filter by assignment status">
+                        <option value="all">All Statuses</option>
+                    </select>
+
+                    <label for="progressStatusFilter">Progress Status:</label>
+                    <select id="progressStatusFilter" aria-label="Filter by progress status">
+                        <option value="all">All Progress</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="completionDateFrom">Completion Date From:</label>
+                    <input type="date" id="completionDateFrom" aria-label="Filter from completion date">
+
+                    <label for="completionDateTo">Completion Date To:</label>
+                    <input type="date" id="completionDateTo" aria-label="Filter to completion date">
+
+                    <button id="clearAxonifyFilters" class="btn-secondary">Clear Filters</button>
+                </div>
+                <div class="action-buttons">
+                    <button id="exportAxonifyBtn" class="btn-secondary">Export Filtered Data</button>
+                </div>
+            </section>
+
+            <!-- Axonify Table -->
+            <section class="table-section" id="axonifyTableSection" style="display: none;">
+                <div class="table-container">
+                    <table id="axonifyTable" role="table">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="sortable-ax" data-sort="programName">Program Name <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ax" data-sort="teamName">Team Name <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ax" data-sort="assignmentStatus">User Assignment Status <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ax" data-sort="fullName">User Full Name <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ax" data-sort="progressStatus">User Progress Status <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ax" data-sort="username">Username <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ax" data-sort="completionDate">Program Completion Date <span class="sort-arrow"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="axonifyTableBody">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+                <p id="noAxonifyData" class="no-data" style="display: none;">No Axonify data available. Upload a CSV file to get started.</p>
+            </section>
+        </div>
+        <!-- End Axonify Data Tab -->
+
+        <!-- ICC DRAX Tab -->
+        <div id="icc-drax-panel" class="tab-content" role="tabpanel" aria-labelledby="icc-drax-tab">
+            
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <div class="upload-container">
+                    <h2>Import ICC DRAX Data</h2>
+                    <p>Upload a CSV file from Drax with the following headers:</p>
+                    <p class="upload-hint">Associate, Employee ID, Shift, MWS Super Department, Status, Schedule Clock In</p>
+                    
+                    <div class="upload-controls">
+                        <input type="file" id="iccDraxFileInput" accept=".csv" aria-label="Upload ICC Drax CSV file">
+                        <button id="uploadIccDraxBtn" class="btn-primary">Upload & Parse CSV</button>
+                        <button id="clearIccDraxBtn" class="btn-danger">Clear Data</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ICC Drax Filter Section -->
+            <section class="filter-section" id="iccDraxFilters" style="display: none;">
+                <div class="filter-group">
+                    <label for="iccShiftFilter">Filter by Shift:</label>
+                    <select id="iccShiftFilter" aria-label="Filter by shift">
+                        <option value="all">All Shifts</option>
+                    </select>
+
+                    <label for="iccMwsDeptFilter">Filter by MWS Super Department:</label>
+                    <select id="iccMwsDeptFilter" aria-label="Filter by MWS department">
+                        <option value="all">All Departments</option>
+                    </select>
+
+                    <label for="iccStatusFilter">Filter by Status:</label>
+                    <select id="iccStatusFilter" aria-label="Filter by status">
+                        <option value="all">All Statuses</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="iccClockInDateFrom">Clock In Date From:</label>
+                    <input type="date" id="iccClockInDateFrom" aria-label="Filter from clock in date">
+
+                    <label for="iccClockInDateTo">Clock In Date To:</label>
+                    <input type="date" id="iccClockInDateTo" aria-label="Filter to clock in date">
+
+                    <button id="clearIccDraxFilters" class="btn-secondary">Clear Filters</button>
+                </div>
+                <div class="action-buttons">
+                    <button id="exportIccDraxBtn" class="btn-secondary">Export Filtered Data</button>
+                </div>
+            </section>
+
+            <!-- ICC Drax Table -->
+            <section class="table-section" id="iccDraxTableSection" style="display: none;">
+                <div class="table-container">
+                    <table id="iccDraxTable" role="table">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="sortable-icc-drax" data-sort="associate">Associate <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-icc-drax" data-sort="employeeId">Employee ID <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-icc-drax" data-sort="shift">Shift <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-icc-drax" data-sort="mwsDept">MWS Super Department <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-icc-drax" data-sort="status">Status <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-icc-drax" data-sort="clockIn">Schedule Clock In <span class="sort-arrow"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="iccDraxTableBody">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+                <p id="noIccDraxData" class="no-data" style="display: none;">No ICC Drax data available. Upload a CSV file to get started.</p>
+            </section>
+        </div>
+        <!-- End ICC DRAX Tab -->
+
+        <!-- NS DRAX Tab -->
+        <div id="ns-drax-panel" class="tab-content" role="tabpanel" aria-labelledby="ns-drax-tab">
+            
+            <!-- Upload Section -->
+            <section class="upload-section">
+                <div class="upload-container">
+                    <h2>Import NS DRAX Data</h2>
+                    <p>Upload a CSV file from Drax with the following headers:</p>
+                    <p class="upload-hint">Associate, Employee ID, Shift, MWS Super Department, Status, Schedule Clock In</p>
+                    
+                    <div class="upload-controls">
+                        <input type="file" id="nsDraxFileInput" accept=".csv" aria-label="Upload NS Drax CSV file">
+                        <button id="uploadNsDraxBtn" class="btn-primary">Upload & Parse CSV</button>
+                        <button id="clearNsDraxBtn" class="btn-danger">Clear Data</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- NS Drax Filter Section -->
+            <section class="filter-section" id="nsDraxFilters" style="display: none;">
+                <div class="filter-group">
+                    <label for="nsShiftFilter">Filter by Shift:</label>
+                    <select id="nsShiftFilter" aria-label="Filter by shift">
+                        <option value="all">All Shifts</option>
+                    </select>
+
+                    <label for="nsMwsDeptFilter">Filter by MWS Super Department:</label>
+                    <select id="nsMwsDeptFilter" aria-label="Filter by MWS department">
+                        <option value="all">All Departments</option>
+                    </select>
+
+                    <label for="nsStatusFilter">Filter by Status:</label>
+                    <select id="nsStatusFilter" aria-label="Filter by status">
+                        <option value="all">All Statuses</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label for="nsClockInDateFrom">Clock In Date From:</label>
+                    <input type="date" id="nsClockInDateFrom" aria-label="Filter from clock in date">
+
+                    <label for="nsClockInDateTo">Clock In Date To:</label>
+                    <input type="date" id="nsClockInDateTo" aria-label="Filter to clock in date">
+
+                    <button id="clearNsDraxFilters" class="btn-secondary">Clear Filters</button>
+                </div>
+                <div class="action-buttons">
+                    <button id="exportNsDraxBtn" class="btn-secondary">Export Filtered Data</button>
+                </div>
+            </section>
+
+            <!-- NS Drax Table -->
+            <section class="table-section" id="nsDraxTableSection" style="display: none;">
+                <div class="table-container">
+                    <table id="nsDraxTable" role="table">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="sortable-ns-drax" data-sort="associate">Associate <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ns-drax" data-sort="employeeId">Employee ID <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ns-drax" data-sort="shift">Shift <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ns-drax" data-sort="mwsDept">MWS Super Department <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ns-drax" data-sort="status">Status <span class="sort-arrow"></span></th>
+                                <th scope="col" class="sortable-ns-drax" data-sort="clockIn">Schedule Clock In <span class="sort-arrow"></span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="nsDraxTableBody">
+                            <!-- Dynamic content -->
+                        </tbody>
+                    </table>
+                </div>
+                <p id="noNsDraxData" class="no-data" style="display: none;">No NS Drax data available. Upload a CSV file to get started.</p>
+            </section>
+        </div>
+        <!-- End NS DRAX Tab -->
+
+        <!-- Analytics Tab -->
+        <div id="analytics-panel" class="tab-content" role="tabpanel" aria-labelledby="analytics-tab">
+            <section class="upload-section">
+                <div class="section-header">
+                    <h2>📊 Certification Analytics - Last 3 Months</h2>
+                    <p>Weekly certification trends from Axonify data (Saturday - Friday)</p>
+                </div>
+                
+                <!-- CSV Upload for Analytics -->
+                <div class="upload-controls" style="margin-top: 20px;">
+                    <p style="margin-bottom: 10px;"><strong>Upload Axonify CSV for Analytics:</strong></p>
+                    <input type="file" id="analyticsFileInput" accept=".csv" aria-label="Upload Axonify CSV for Analytics">
+                    <button id="uploadAnalyticsCSV" class="btn-primary">Upload & Analyze CSV</button>
+                </div>
+            </section>
+
+            <!-- Sub-tabs for ICC and NS -->
+            <nav class="analytics-sub-tabs" role="tablist" style="margin: 20px; display: flex; gap: 10px; border-bottom: 2px solid #ddd;">
+                <button class="analytics-sub-tab-btn active" data-analytics-tab="icc" role="tab" aria-selected="true">
+                    📦 ICC Analytics
+                </button>
+                <button class="analytics-sub-tab-btn" data-analytics-tab="ns" role="tab" aria-selected="false">
+                    🏭 NS Analytics
+                </button>
+                <button id="diagnoseDataBtn" class="btn-secondary" style="margin-left: auto;">🔍 Debug Data</button>
+            </nav>
+
+            <!-- ICC Analytics Content -->
+            <div id="icc-analytics-content" class="analytics-sub-content active" style="display: block;">
+                <!-- ICC Chart Container -->
+                <section id="iccChartSection" class="table-section" style="margin-top: 20px;">
+                    <div style="padding: 20px;">
+                        <h3 style="margin-bottom: 20px; color: var(--primary-color);">📦 ICC Certifications - Weekly Trends</h3>
+                        <div style="position: relative; height: 450px;">
+                            <canvas id="iccCertificationsChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ICC Summary Stats -->
+                <section id="iccSummarySection" class="table-section" style="margin-top: 20px;">
+                    <div style="padding: 20px;">
+                        <h3 style="margin-bottom: 15px; color: var(--primary-color);">ICC Summary Statistics</h3>
+                        <div id="iccAnalyticsSummary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                            <!-- Dynamic ICC summary cards -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- No Data Message for ICC -->
+                <div id="noIccAnalyticsData" class="no-data" style="display: none;">
+                    No ICC Axonify data available for analysis. Please upload Axonify data first.
+                </div>
+            </div>
+
+            <!-- NS Analytics Content -->
+            <div id="ns-analytics-content" class="analytics-sub-content" style="display: none;">
+                <!-- NS Chart Container -->
+                <section id="nsChartSection" class="table-section" style="margin-top: 20px;">
+                    <div style="padding: 20px;">
+                        <h3 style="margin-bottom: 20px; color: var(--primary-color);">🏭 NS Certifications - Weekly Trends</h3>
+                        <div style="position: relative; height: 450px;">
+                            <canvas id="nsCertificationsChart"></canvas>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- NS Summary Stats -->
+                <section id="nsSummarySection" class="table-section" style="margin-top: 20px;">
+                    <div style="padding: 20px;">
+                        <h3 style="margin-bottom: 15px; color: var(--primary-color);">NS Summary Statistics</h3>
+                        <div id="nsAnalyticsSummary" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                            <!-- Dynamic NS summary cards -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- No Data Message for NS -->
+                <div id="noNsAnalyticsData" class="no-data" style="display: none;">
+                    No NS Axonify data available for analysis. Please upload Axonify data first.
+                </div>
+            </div>
+        </div>
+        <!-- End Analytics Tab -->
+
+    </div>
+
+    <script src="app.js?v=7"></script>
+    <script src="ns-matrix.js?v=7"></script>
+    <script src="analytics.js?v=7"></script>
+</body>
+</html>
